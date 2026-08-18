@@ -1,0 +1,46 @@
+import express from "express"
+import cors from "cors"
+import cookieparser from "cookie-parser"
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
+
+const app=express();
+app.use(
+  cors({
+    origin: process.env.CORS_ORIGIN || "http://localhost:5173",
+    credentials: true,
+  })
+);
+app.use(cookieparser());
+app.use(express.json({ limit: "16kb"}));
+app.use(express.urlencoded({extended:true,limit: "16kb"}))
+
+app.use(helmet());
+
+// 2. Global Rate Limiter (Prevents DDoS)
+const globalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100, // Limit each IP to 100 requests per window
+  message: "Too many requests from this IP, please try again after 15 minutes",
+});
+app.use("/api", globalLimiter);
+
+// 3. Sensitive Endpoint Rate Limiter (Login, Transfers, Deposits)
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10, // Max 10 attempts
+  message: "Too many login/transaction attempts. Please try again later.",
+});
+app.use("/api/v1/users/login", authLimiter);
+app.use("/api/v1/transactions/pay", authLimiter);
+
+// import routes
+import userRoute from "./router/Userroute.router.js";
+import accountRoute from "./router/AccountRoute.router.js";
+import transactionRouter from "./router/TransactionRoute.router.js";
+import adminRoute from "./router/AdminRoute.router.js";
+app.use("/api/v1/users", userRoute);
+app.use("/api/v1/accounts", accountRoute);
+app.use("/api/v1/transactions", transactionRouter);
+app.use("/api/v1/admin", adminRoute);
+export default app;
