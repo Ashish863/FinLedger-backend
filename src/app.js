@@ -5,9 +5,23 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 
 const app=express();
+
+const allowedOrigins = [
+  "http://localhost",
+  "http://localhost:5173",
+  "https://fin-ledger-frontend.vercel.app",
+  process.env.CORS_ORIGIN,
+].filter(Boolean);
+
 app.use(
   cors({
-    origin: process.env.CORS_ORIGIN || "http://localhost:5173",
+    origin: function (origin, callback) {
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error("Not allowed by CORS"));
+      }
+    },
     credentials: true,
   })
 );
@@ -15,7 +29,9 @@ app.use(cookieparser());
 app.use(express.json({ limit: "16kb"}));
 app.use(express.urlencoded({extended:true,limit: "16kb"}))
 
-app.use(helmet());
+app.use(helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  }));
 
 // 2. Global Rate Limiter (Prevents DDoS)
 const globalLimiter = rateLimit({
@@ -35,10 +51,10 @@ app.use("/api/v1/users/login", authLimiter);
 app.use("/api/v1/transactions/pay", authLimiter);
 
 // import routes
-import userRoute from "./router/Userroute.router.js";
+import userRoute from "./router/UserRoute.router.js";
 import accountRoute from "./router/AccountRoute.router.js";
 import transactionRouter from "./router/TransactionRoute.router.js";
-import adminRoute from "./router/AdminRoute.router.js";
+import adminRoute from "./router/adminRoute.router.js";
 app.use("/api/v1/users", userRoute);
 app.use("/api/v1/accounts", accountRoute);
 app.use("/api/v1/transactions", transactionRouter);
